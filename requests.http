@@ -1,0 +1,181 @@
+@baseUrl = http://localhost:3000
+@eventId = 00000000-0000-4000-8000-000000000000
+@ticketId = 00000000-0000-4000-8000-000000000000
+@userId = 00000000-0000-4000-8000-000000000000
+
+### 1. Реєстрація гостя (роль GUEST за замовчуванням)
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "guest@example.com",
+  "password": "Guest2026"
+}
+
+### Повторна реєстрація (409)
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "guest@example.com",
+  "password": "Another123"
+}
+
+### Невалідні дані (400)
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "guest-at-example",
+  "password": "123"
+}
+
+### 2. Логін гостя
+# @name guestLogin
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "guest@example.com",
+  "password": "Guest2026"
+}
+
+### Невірний пароль (401)
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "guest@example.com",
+  "password": "WrongPass1"
+}
+
+### 3. Поточний користувач
+GET {{baseUrl}}/auth/me HTTP/1.1
+Authorization: Bearer {{guestLogin.response.body.accessToken}}
+
+### Профіль без токена (401)
+GET {{baseUrl}}/auth/me HTTP/1.1
+
+### 4. Афіша подій — публічна (@Public), без токена
+GET {{baseUrl}}/events HTTP/1.1
+
+### Квитки — публічні, з фільтром за перевагою
+GET {{baseUrl}}/tickets?benefit=vip HTTP/1.1
+
+### Квиток за id — публічний
+GET {{baseUrl}}/tickets/{{ticketId}} HTTP/1.1
+
+### Створення події без токена (401)
+POST {{baseUrl}}/events HTTP/1.1
+Content-Type: application/json
+
+{
+  "name": "Джаз на даху",
+  "city": "Одеса",
+  "startsAt": "2027-06-12T20:00:00+03:00"
+}
+
+### 5. GUEST намагається створити подію (403)
+POST {{baseUrl}}/events HTTP/1.1
+Authorization: Bearer {{guestLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Джаз на даху",
+  "city": "Одеса",
+  "startsAt": "2027-06-12T20:00:00+03:00"
+}
+
+### GUEST намагається видалити квиток (403)
+DELETE {{baseUrl}}/tickets/{{ticketId}} HTTP/1.1
+Authorization: Bearer {{guestLogin.response.body.accessToken}}
+
+### 6. Логін адміністратора (з ADMIN_EMAIL / ADMIN_PASSWORD)
+# @name adminLogin
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "admin@tickets.local",
+  "password": "Admin12345"
+}
+
+### Користувачі (лише ADMIN)
+GET {{baseUrl}}/users HTTP/1.1
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### 7. Реєстрація майбутнього організатора
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "organizer@example.com",
+  "password": "Organizer2026"
+}
+
+### ADMIN призначає роль ORGANIZER
+PATCH {{baseUrl}}/users/{{userId}}/role HTTP/1.1
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "role": "ORGANIZER"
+}
+
+### 8. Логін організатора
+# @name organizerLogin
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "organizer@example.com",
+  "password": "Organizer2026"
+}
+
+### ORGANIZER створює подію
+POST {{baseUrl}}/events HTTP/1.1
+Authorization: Bearer {{organizerLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Джаз на даху",
+  "city": "Одеса",
+  "startsAt": "2027-06-12T20:00:00+03:00"
+}
+
+### ORGANIZER створює квиток для події
+POST {{baseUrl}}/tickets HTTP/1.1
+Authorization: Bearer {{organizerLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Столик біля сцени",
+  "price": 1200,
+  "venue": "Rooftop Bar",
+  "sector": 1,
+  "seatNumber": 3,
+  "eventId": "{{eventId}}",
+  "benefits": ["VIP", "Welcome drink"]
+}
+
+### ORGANIZER оновлює квиток
+PATCH {{baseUrl}}/tickets/{{ticketId}} HTTP/1.1
+Authorization: Bearer {{organizerLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "price": 1100
+}
+
+### ORGANIZER не має доступу до списку користувачів (403)
+GET {{baseUrl}}/users HTTP/1.1
+Authorization: Bearer {{organizerLogin.response.body.accessToken}}
+
+### 9. Замовлення квитка від імені поточного користувача
+POST {{baseUrl}}/orders HTTP/1.1
+Authorization: Bearer {{guestLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "ticketId": "{{ticketId}}"
+}
